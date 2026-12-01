@@ -3,7 +3,7 @@
 //! ```no_run
 //! use postplant::api::{Client, Shard};
 //!
-//! let client = Client::from_env(Shard::Eu)?; // reads RIOT_API_KEY
+//! let client = Client::load(Shard::Eu)?; // RIOT_API_KEY, or the .riot-api-key file
 //! let me = client.account_by_riot_id("Name", "TAG")?;
 //! for entry in client.match_list(&me.puuid)?.iter().take(20) {
 //!     let stats = client.get_match(&entry.match_id)?.match_stats();
@@ -19,21 +19,36 @@
 //!   match details, recent matches per queue.
 //! * `VAL-CONTENT-V1`: names for agents, maps, weapons, … (see [`Content`]).
 //!
-//! **Keys:** VALORANT endpoints need a key whose product Riot approved for
-//! VALORANT (a production key; Riot offers no personal keys for VALORANT).
-//! With any other key, `VAL-*` requests answer HTTP 403. `ACCOUNT-V1` works
-//! with any key. Riot also expects players to opt in through Riot Sign-On
-//! before a product reads their matches.
+//! ## Daily (development) keys
 //!
-//! Rate limits are per key. When Riot answers HTTP 429, requests wait for
-//! the `Retry-After` time and try again (up to 4 attempts); server errors
-//! (HTTP 5xx) are retried too. The key is sent only in the `X-Riot-Token`
-//! header, never in URLs, errors or `Debug` output.
+//! The key on your Developer Portal dashboard expires every 24 hours. So:
+//! * [`Client::load`] reads the key each time a program starts: from the
+//!   `RIOT_API_KEY` environment variable, or else from a key file
+//!   (`RIOT_API_KEY_FILE`, or `.riot-api-key` in the current folder). Paste
+//!   each day's key into the file; nothing needs rebuilding.
+//! * When a key file is used and Riot rejects the key (HTTP 401 or 403), the
+//!   file is read again: a program that runs for days picks up the new key
+//!   as soon as it's in the file. [`Client::set_key`] swaps it by hand.
+//! * Requests are paced to stay within the key's rate limits: the
+//!   development limits (20 requests per second, 100 per 2 minutes) until
+//!   Riot's `X-App-Rate-Limit` header reports the key's own, which are then
+//!   used. Clones of a client share the same pacing.
+//!
+//! **What a development key can reach** is Riot's decision, per game. If a
+//! `VAL-*` endpoint answers HTTP 403 while `ACCOUNT-V1` works, the key doesn't
+//! include it: check which APIs your key lists on the Developer Portal.
+//!
+//! When Riot answers HTTP 429 anyway, requests wait for the `Retry-After`
+//! time and try again (up to 4 attempts); server errors (HTTP 5xx) are
+//! retried too. The key is sent only in the `X-Riot-Token` header, never in
+//! URLs, errors or `Debug` output.
 
 use crate::{Content, Error, Match, Result};
 use serde::Deserialize;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, Instant};
 use ureq::Agent;
 
 /// The VALORANT shard a player's matches are on.
@@ -163,11 +178,79 @@ struct ActiveShard {
     active_shard: String,
 }
 
+/// The rate limits of a development key: 20 requests per second and 100 per
+/// two minutes.
+pub const DEVELOPMENT_LIMITS: [(u32, Duration); 2] =
+    [(20, Duration::from_secs(1)), (100, Duration::from_secs(120))];
+
+/// The file [`Client::load`] reads the key from when no variable is set.
+pub const KEY_FILE: &str = ".riot-api-key";
+
+/// Paces requests so none of the windows (at most `count` requests per
+/// `period`) is exceeded.
+#[derive(Debug)]
+struct RateLimiter {
+    windows: Vec<(u32, Duration)>,
+    sent: VecDeque<Instant>,
+}
+
+impl RateLimiter {
+    fn new(windows: &[(u32, Duration)]) -> RateLimiter {
+        RateLimiter {
+            windows: windows.to_vec(),
+            sent: VecDeque::new(),
+        }
+    }
+
+    /// How long to wait before the next request may go; zero when it may go now.
+    fn delay(&mut self, now: Instant) -> Duration {
+        let longest = self.windows.iter().map(|w| w.1).max().unwrap_or_default();
+        while self
+            .sent
+            .front()
+            .is_some_and(|&t| now.duration_since(t) >= longest)
+        {
+            self.sent.pop_front();
+        }
+        let mut wait = Duration::ZERO;
+        for &(count, period) in &self.windows {
+            let in_window: Vec<&Instant> = self
+                .sent
+                .iter()
+                .filter(|&&t| now.duration_since(t) < period)
+                .collect();
+            if count > 0 && in_window.len() >= count as usize {
+                // The window frees up when its oldest request ages out.
+                let oldest = in_window[in_window.len() - count as usize];
+                wait = wait.max(period - now.duration_since(*oldest));
+            }
+        }
+        wait
+    }
+}
+
+/// Parses `X-App-Rate-Limit` (`"20:1,100:120"`: count:seconds pairs).
+fn parse_rate_limit(header: &str) -> Option<Vec<(u32, Duration)>> {
+    let windows: Option<Vec<_>> = header
+        .split(',')
+        .map(|w| {
+            let (count, secs) = w.trim().split_once(':')?;
+            Some((count.parse().ok()?, Duration::from_secs(secs.parse().ok()?)))
+        })
+        .collect();
+    windows.filter(|w| !w.is_empty())
+}
+
 /// A client for Riot's API, bound to one API key and one shard.
+///
+/// Clones share the key (see [`Client::set_key`]) and the rate limiting.
 #[derive(Clone)]
 pub struct Client {
     agent: Agent,
-    key: String,
+    key: Arc<RwLock<String>>,
+    /// Where the key came from, to read it again when Riot rejects it.
+    key_file: Option<PathBuf>,
+    limiter: Arc<Mutex<RateLimiter>>,
     shard: Shard,
     /// `https://{shard}.api.riotgames.com`
     platform: String,
@@ -204,7 +287,9 @@ impl Client {
             .into();
         Client {
             agent,
-            key: api_key.into().trim().to_string(),
+            key: Arc::new(RwLock::new(api_key.into().trim().to_string())),
+            key_file: None,
+            limiter: Arc::new(Mutex::new(RateLimiter::new(&DEVELOPMENT_LIMITS))),
             shard,
             platform: format!("https://{}.api.riotgames.com", shard.as_str()),
             regional: format!("https://{}.api.riotgames.com", shard.cluster().as_str()),
@@ -220,11 +305,97 @@ impl Client {
         Ok(Client::new(key, shard))
     }
 
-    /// The same key on another shard.
+    /// A client with the key in a file (only the key, `RGAPI-…`). When Riot
+    /// rejects the key, the file is read again, so a new day's key can be
+    /// pasted in while a program runs.
+    pub fn from_key_file(path: impl Into<PathBuf>, shard: Shard) -> Result<Client> {
+        let path = path.into();
+        let key = read_key_file(&path)?;
+        let mut c = Client::new(key, shard);
+        c.key_file = Some(path);
+        Ok(c)
+    }
+
+    /// The key from wherever it is: the `RIOT_API_KEY` variable if set, else
+    /// the file named by `RIOT_API_KEY_FILE`, else `.riot-api-key` in the
+    /// current folder.
+    pub fn load(shard: Shard) -> Result<Client> {
+        if std::env::var("RIOT_API_KEY").is_ok_and(|k| !k.trim().is_empty()) {
+            return Client::from_env(shard);
+        }
+        let path = std::env::var_os("RIOT_API_KEY_FILE")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(KEY_FILE));
+        Client::from_key_file(&path, shard).map_err(|_| {
+            api_err(
+                0,
+                format!(
+                    "no API key: set RIOT_API_KEY, or put the key from developer.riotgames.com in {}",
+                    path.display()
+                ),
+            )
+        })
+    }
+
+    /// Replaces the key, for this client and its clones (a new day's key).
+    pub fn set_key(&self, api_key: impl Into<String>) {
+        *self.key.write().unwrap_or_else(|e| e.into_inner()) = api_key.into().trim().to_string();
+    }
+
+    /// Paces requests by these windows (count per period) instead of the
+    /// development limits, until Riot's headers report the key's own.
+    pub fn with_rate_limits(self, windows: &[(u32, Duration)]) -> Client {
+        *self.limiter.lock().unwrap_or_else(|e| e.into_inner()) = RateLimiter::new(windows);
+        self
+    }
+
+    /// The same key, rate limiting and key file on another shard.
     pub fn with_shard(&self, shard: Shard) -> Client {
-        let mut c = Client::new(self.key.clone(), shard);
-        c.agent = self.agent.clone();
-        c
+        Client {
+            shard,
+            platform: format!("https://{}.api.riotgames.com", shard.as_str()),
+            regional: format!("https://{}.api.riotgames.com", shard.cluster().as_str()),
+            ..self.clone()
+        }
+    }
+
+    fn key(&self) -> String {
+        self.key.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Waits until the rate limits allow another request, and counts it.
+    fn pace(&self) {
+        loop {
+            let wait = {
+                let mut l = self.limiter.lock().unwrap_or_else(|e| e.into_inner());
+                let now = Instant::now();
+                let wait = l.delay(now);
+                if wait.is_zero() {
+                    l.sent.push_back(now);
+                }
+                wait
+            };
+            if wait.is_zero() {
+                return;
+            }
+            std::thread::sleep(wait);
+        }
+    }
+
+    /// Adopts the limits Riot reports for the key.
+    fn learn_limits(&self, header: Option<&str>) {
+        if let Some(windows) = header.and_then(parse_rate_limit) {
+            let mut l = self.limiter.lock().unwrap_or_else(|e| e.into_inner());
+            if l.windows != windows {
+                l.windows = windows;
+            }
+        }
+    }
+
+    /// After a rejected key: the key file's content, if it holds a different key.
+    fn newer_key_from_file(&self) -> Option<String> {
+        let key = read_key_file(self.key_file.as_ref()?).ok()?;
+        (key != self.key()).then_some(key)
     }
 
     /// Sends requests to other hosts (a proxy, or a test server).
@@ -332,12 +503,13 @@ impl Client {
 
     /// A GET with the key, retrying on rate limits and server errors.
     fn get(&self, url: &str) -> Result<String> {
-        if self.key.is_empty() {
+        if self.key().is_empty() {
             return Err(api_err(0, "no API key"));
         }
         for attempt in 1..=ATTEMPTS {
             let last = attempt == ATTEMPTS;
-            let mut resp = match self.agent.get(url).header("X-Riot-Token", &self.key).call() {
+            self.pace();
+            let mut resp = match self.agent.get(url).header("X-Riot-Token", &self.key()).call() {
                 Ok(r) => r,
                 // Network trouble: wait a little and try again.
                 Err(_) if !last => {
@@ -347,6 +519,19 @@ impl Client {
                 Err(e) => return Err(api_err(0, format!("request failed: {e}"))),
             };
             let status = resp.status().as_u16();
+            self.learn_limits(
+                resp.headers()
+                    .get("x-app-rate-limit")
+                    .and_then(|v| v.to_str().ok()),
+            );
+            if !last
+                && (status == 401 || status == 403)
+                && let Some(key) = self.newer_key_from_file()
+            {
+                // A new day's key was pasted into the key file.
+                self.set_key(key);
+                continue;
+            }
             if !last && (status == 429 || status >= 500) {
                 let wait = resp
                     .headers()
@@ -367,11 +552,15 @@ impl Client {
             return match status {
                 200 => Ok(body),
                 400 => Err(api_err(status, "HTTP 400: bad request")),
-                401 => Err(api_err(status, "HTTP 401: the API key is missing or malformed")),
+                401 => Err(api_err(
+                    status,
+                    "HTTP 401: the API key is missing or malformed (it looks like RGAPI-…)",
+                )),
                 403 => Err(api_err(
                     status,
-                    "HTTP 403: the API key is invalid or expired, or it doesn't include this endpoint \
-                     (VALORANT endpoints need a production key approved for VALORANT)",
+                    "HTTP 403: the API key was refused. Development keys expire 24 hours after they \
+                     are generated: get a new one at developer.riotgames.com. If the key is fresh, \
+                     it doesn't include this endpoint: check the APIs your key lists on the portal",
                 )),
                 404 => Err(api_err(
                     status,
@@ -383,6 +572,16 @@ impl Client {
         }
         unreachable!("the last attempt always returns")
     }
+}
+
+/// The key in a key file: its first non-empty line, trimmed.
+fn read_key_file(path: &Path) -> Result<String> {
+    let text = std::fs::read_to_string(path)?;
+    text.lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(str::to_string)
+        .ok_or_else(|| api_err(0, format!("{} holds no key", path.display())))
 }
 
 /// Match IDs are UUIDs; anything else is refused before it reaches a URL or
@@ -501,7 +700,117 @@ mod tests {
             .match_json("4a6c1f5e-12ab-4cde-9f00-0123456789ab")
             .unwrap_err();
         assert!(matches!(e, Error::Api { status: 403, .. }), "{e}");
-        assert!(e.to_string().contains("production key"));
+        assert!(e.to_string().contains("24 hours"));
+    }
+
+    #[test]
+    fn a_new_key_in_the_key_file_is_picked_up() {
+        let dir = std::env::temp_dir().join(format!("postplant-key-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("key");
+        std::fs::write(&file, "# yesterday's key\nRGAPI-old\n").unwrap();
+        let (base, rx) = serve(vec![
+            response("403 Forbidden", "", ""),
+            response("200 OK", "", r#"{"puuid":"p","gameName":"A","tagLine":"B"}"#),
+        ]);
+        let client = Client::from_key_file(&file, Shard::Eu)
+            .unwrap()
+            .with_hosts(&base, &base);
+        // The key expired; today's key is pasted in while the program runs.
+        std::fs::write(&file, "RGAPI-new\n").unwrap();
+        assert_eq!(client.account_by_puuid("p").unwrap().puuid, "p");
+        assert_eq!(rx.recv().unwrap().1.as_deref(), Some("RGAPI-old"));
+        assert_eq!(rx.recv().unwrap().1.as_deref(), Some("RGAPI-new"));
+        // Clones share the key.
+        assert_eq!(client.clone().key(), "RGAPI-new");
+        client.set_key(" RGAPI-manual ");
+        assert_eq!(client.with_shard(Shard::Na).key(), "RGAPI-manual");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_refused_key_without_a_key_file_is_not_retried() {
+        let (base, rx) = serve(vec![response("403 Forbidden", "", "")]);
+        let client = Client::new("RGAPI-old", Shard::Eu).with_hosts(&base, &base);
+        assert!(client.account_by_puuid("p").is_err());
+        rx.recv().unwrap();
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn rate_limiter_windows() {
+        let t0 = Instant::now();
+        let mut l = RateLimiter::new(&[(2, Duration::from_secs(1)), (3, Duration::from_secs(10))]);
+        assert_eq!(l.delay(t0), Duration::ZERO);
+        l.sent.push_back(t0);
+        l.sent.push_back(t0 + Duration::from_millis(100));
+        // Two in the last second: wait until the first is a second old.
+        assert_eq!(
+            l.delay(t0 + Duration::from_millis(400)),
+            Duration::from_millis(600)
+        );
+        assert_eq!(l.delay(t0 + Duration::from_secs(1)), Duration::ZERO);
+        l.sent.push_back(t0 + Duration::from_secs(1));
+        // Three in ten seconds: the long window decides.
+        assert_eq!(l.delay(t0 + Duration::from_secs(2)), Duration::from_secs(8));
+        assert_eq!(l.delay(t0 + Duration::from_secs(10)), Duration::ZERO);
+        assert_eq!(l.sent.len(), 2); // the first request aged out
+    }
+
+    #[test]
+    fn requests_are_paced() {
+        let ok = || response("200 OK", "", r#"{"puuid":"p"}"#);
+        let (base, _rx) = serve(vec![ok(), ok(), ok()]);
+        let client = Client::new("k", Shard::Eu)
+            .with_hosts(&base, &base)
+            .with_rate_limits(&[(2, Duration::from_millis(300))]);
+        let start = Instant::now();
+        for _ in 0..3 {
+            client.account_by_puuid("p").unwrap();
+        }
+        assert!(
+            start.elapsed() >= Duration::from_millis(300),
+            "{:?}",
+            start.elapsed()
+        );
+    }
+
+    #[test]
+    fn limits_come_from_riots_header() {
+        assert_eq!(
+            parse_rate_limit("20:1,100:120"),
+            Some(vec![
+                (20, Duration::from_secs(1)),
+                (100, Duration::from_secs(120))
+            ])
+        );
+        assert_eq!(parse_rate_limit(""), None);
+        assert_eq!(parse_rate_limit("x:1"), None);
+
+        let (base, _rx) = serve(vec![response(
+            "200 OK",
+            "X-App-Rate-Limit: 500:10,30000:600\r\n",
+            r#"{"puuid":"p"}"#,
+        )]);
+        let client = Client::new("k", Shard::Eu).with_hosts(&base, &base);
+        client.account_by_puuid("p").unwrap();
+        let windows = client.limiter.lock().unwrap().windows.clone();
+        assert_eq!(
+            windows,
+            [(500, Duration::from_secs(10)), (30000, Duration::from_secs(600))]
+        );
+    }
+
+    #[test]
+    fn load_reports_where_to_put_the_key() {
+        // Only meaningful when the variables are unset, as in CI.
+        if std::env::var_os("RIOT_API_KEY").is_none()
+            && std::env::var_os("RIOT_API_KEY_FILE").is_none()
+            && !Path::new(KEY_FILE).exists()
+        {
+            let e = Client::load(Shard::Eu).unwrap_err().to_string();
+            assert!(e.contains(KEY_FILE) && e.contains("RIOT_API_KEY"), "{e}");
+        }
     }
 
     #[test]

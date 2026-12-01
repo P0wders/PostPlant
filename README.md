@@ -51,7 +51,7 @@ earlier with `Match::open` / `Match::from_json`.
 ```rust
 use postplant::api::{Client, Shard};
 
-let client = Client::from_env(Shard::Eu)?;                 // the key in RIOT_API_KEY
+let client = Client::load(Shard::Eu)?;                     // RIOT_API_KEY, or the .riot-api-key file
 let player = client.account_by_riot_id("Name", "TAG")?;    // ACCOUNT-V1
 for entry in client.match_list(&player.puuid)?.iter().take(20) {   // VAL-MATCH-V1, newest first
     let stats = client.get_match(&entry.match_id)?.match_stats();
@@ -68,21 +68,43 @@ for entry in client.match_list(&player.puuid)?.iter().take(20) {   // VAL-MATCH-
 | `recent_matches` | `VAL-MATCH-V1`: recent match IDs in a queue |
 | `content`, `content_json` | `VAL-CONTENT-V1`: agent, map and weapon names |
 
-Or from the command line, saving a player's last 20 matches to `matches/`
-and printing their line from each:
+### Using the daily development key
+
+The key on your [Developer Portal](https://developer.riotgames.com) dashboard
+expires 24 hours after it's generated. PostPlant is built around that:
+
+1. Create a file named `.riot-api-key` in your project folder (it's in
+   `.gitignore`, so it never gets committed) and paste the key into it:
+
+   ```text
+   RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+   ```
+
+2. Each day, regenerate the key on the portal and paste the new one over the
+   old. Nothing needs rebuilding: `Client::load` reads the file each time a
+   program starts, and a program that is already running reads it again as
+   soon as Riot rejects the old key.
+
+`Client::load` looks for the key in this order: the `RIOT_API_KEY`
+environment variable, the file named by `RIOT_API_KEY_FILE`, then
+`.riot-api-key` in the current folder. `Client::set_key` swaps the key by
+hand, for every clone of the client.
+
+Then, from the command line, save a player's last 20 matches to `matches/`
+and print their line from each:
 
 ```powershell
-$env:RIOT_API_KEY = "RGAPI-..."
 cargo run --example download -- "Name#TAG"
 ```
 
 Things to know:
 
-- **VALORANT endpoints need a production key approved for VALORANT.** Riot offers no personal keys for VALORANT, and development keys don't include `VAL-*`. With such a key, `VAL-*` requests answer HTTP 403. `ACCOUNT-V1` works with any key.
-- Riot expects players to opt in through Riot Sign-On before a product reads their matches.
+- **Rate limits are handled for you.** A development key allows 20 requests per second and 100 per 2 minutes; requests are paced to stay under that. When Riot's `X-App-Rate-Limit` header reports other limits (a production key's), those are used instead. Matches already downloaded aren't requested again by the example, so re-running it is cheap.
+- **What the key reaches is Riot's decision.** If `ACCOUNT-V1` works but `VAL-*` requests answer HTTP 403 with a fresh key, the key doesn't include them: the portal lists the APIs each key can use. A 403 on everything usually means the key expired.
+- Riot expects players to opt in through Riot Sign-On before a public product reads their matches.
 - Shards are `ap`, `br`, `eu`, `kr`, `latam`, `na` and `esports`. `active_shard` tells you a player's shard; `Client::with_shard` switches to it.
-- When Riot answers HTTP 429 (rate limited), requests wait for `Retry-After` and try again, up to 4 attempts. Server errors are retried too.
-- The key is only sent in the `X-Riot-Token` header. It never appears in URLs, errors or `Debug` output. Keep it in an environment variable, not in your code.
+- When Riot answers HTTP 429 anyway, requests wait for `Retry-After` and try again, up to 4 attempts. Server errors are retried too.
+- The key is only sent in the `X-Riot-Token` header. It never appears in URLs, errors or `Debug` output.
 - To only analyze saved files without the HTTP dependency, turn the feature off: `postplant = { git = "https://github.com/P0wders/PostPlant", default-features = false }`.
 ## Installation
 

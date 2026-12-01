@@ -1,12 +1,14 @@
 //! Downloads a player's recent matches from Riot's API, then prints their line
 //! from each one.
 //!
-//!     $env:RIOT_API_KEY = "RGAPI-..."
 //!     cargo run --example download -- "Name#TAG" [count] [shard] [folder]
+//!
+//! The key comes from `RIOT_API_KEY`, or else from the `.riot-api-key` file
+//! in the current folder: paste each day's development key into that file.
 //!
 //! Defaults: the last 20 matches, the shard Riot reports for the player, and
 //! the `matches/` folder. Matches already in the folder are not downloaded
-//! again. VALORANT endpoints need a production key approved for VALORANT.
+//! again, which also saves requests against the key's rate limits.
 
 use postplant::Match;
 use postplant::api::{Client, Shard};
@@ -24,7 +26,7 @@ fn main() -> Result<(), postplant::Error> {
     let dir = PathBuf::from(args.next().unwrap_or_else(|| "matches".into()));
 
     // Accounts are on every cluster, so any shard works for the lookup.
-    let client = Client::from_env(shard.unwrap_or(Shard::Eu))?;
+    let client = Client::load(shard.unwrap_or(Shard::Eu))?;
     let account = client.account_by_riot_id(name, tag)?;
     let shard = match shard {
         Some(s) => s,
@@ -33,7 +35,18 @@ fn main() -> Result<(), postplant::Error> {
     let client = client.with_shard(shard);
     println!("{}#{} plays on {shard}", account.game_name, account.tag_line);
 
-    let list = client.match_list(&account.puuid)?;
+    let list = match client.match_list(&account.puuid) {
+        Ok(list) => list,
+        Err(e @ postplant::Error::Api { status: 403, .. }) => {
+            // The account lookup just worked, so the key itself is valid.
+            eprintln!(
+                "Riot refused the match list. Your key works for ACCOUNT-V1 but doesn't include \
+                 VAL-MATCH-V1: check the APIs it lists on developer.riotgames.com.\n({e})"
+            );
+            std::process::exit(1);
+        }
+        Err(e) => return Err(e),
+    };
     println!(
         "{} matches in the list, reading the last {}\n",
         list.len(),
