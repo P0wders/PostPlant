@@ -39,5 +39,9 @@ name = "demo_data"
 path = "examples/dev/demo_data.rs"
 
 [[example]]
+name = "key_check"
+required-features = ["riot-api"]
+
+[[example]]
 name = "download"
 required-features = ["riot-api"]
