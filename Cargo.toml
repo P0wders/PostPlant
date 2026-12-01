@@ -33,6 +33,11 @@ name = "kills_csv"
 [[example]]
 name = "scouting"
 
+# Writes the sample data of the website's demo (made-up matches).
+[[example]]
+name = "demo_data"
+path = "examples/dev/demo_data.rs"
+
 [[example]]
 name = "download"
 required-features = ["riot-api"]
