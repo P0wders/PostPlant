@@ -1,0 +1,178 @@
+{
+  "matchInfo": {
+    "matchId": "00000000-0000-0000-0000-000000000001",
+    "mapId": "/Game/Maps/Bonsai/Bonsai",
+    "gameLengthMillis": 600000,
+    "gameStartMillis": 1764590400000,
+    "provisioningFlowId": "Matchmaking",
+    "isCompleted": true,
+    "customGameName": "",
+    "queueId": "swiftplay",
+    "gameMode": "/Game/GameModes/Bomb/BombGameMode.BombGameMode_C",
+    "isRanked": false,
+    "seasonId": null
+  },
+  "players": [
+    {
+      "puuid": "pA", "gameName": "Alpha", "tagLine": "EU1", "teamId": "Red", "partyId": "party-red",
+      "characterId": "agent-jett", "competitiveTier": 12, "playerCard": "", "playerTitle": "", "accountLevel": 120,
+      "stats": { "score": 680, "roundsPlayed": 5, "kills": 3, "deaths": 2, "assists": 0, "playtimeMillis": 600000,
+        "abilityCasts": { "grenadeCasts": 2, "ability1Casts": 3, "ability2Casts": 1, "ultimateCasts": 0 } }
+    },
+    {
+      "puuid": "pB", "gameName": "Bravo", "tagLine": "EU2", "teamId": "Red", "partyId": "party-red",
+      "characterId": "agent-sage", "competitiveTier": 10, "playerCard": "", "playerTitle": "", "accountLevel": 45,
+      "stats": { "score": 260, "roundsPlayed": 5, "kills": 1, "deaths": 1, "assists": 1, "playtimeMillis": 600000,
+        "abilityCasts": { "grenadeCasts": 1, "ability1Casts": 1, "ability2Casts": 4, "ultimateCasts": 1 } }
+    },
+    {
+      "puuid": "pC", "gameName": "Charlie", "tagLine": "EU3", "teamId": "Blue", "partyId": "party-c",
+      "characterId": "agent-sova", "competitiveTier": 14, "playerCard": null, "playerTitle": null, "accountLevel": 300,
+      "stats": { "score": 380, "roundsPlayed": 5, "kills": 2, "deaths": 2, "assists": 0, "playtimeMillis": 600000,
+        "abilityCasts": null }
+    },
+    {
+      "puuid": "pD", "gameName": "Delta", "tagLine": "EU4", "teamId": "Blue", "partyId": "party-d",
+      "characterId": "agent-omen", "competitiveTier": 9, "playerCard": "", "playerTitle": "", "accountLevel": 80,
+      "stats": { "score": 150, "roundsPlayed": 5, "kills": 1, "deaths": 2, "assists": 0, "playtimeMillis": 600000,
+        "abilityCasts": { "grenadeCasts": 0, "ability1Casts": 2, "ability2Casts": 2, "ultimateCasts": 0 } }
+    }
+  ],
+  "coaches": [],
+  "teams": [
+    { "teamId": "Red", "won": false, "roundsPlayed": 5, "roundsWon": 2, "numPoints": 2 },
+    { "teamId": "Blue", "won": true, "roundsPlayed": 5, "roundsWon": 3, "numPoints": 3 }
+  ],
+  "roundResults": [
+    {
+      "roundNum": 0, "roundResult": "Eliminated", "roundCeremony": "CeremonyClutch", "winningTeam": "Red",
+      "bombPlanter": null, "bombDefuser": null, "plantRoundTime": 0, "plantPlayerLocations": null,
+      "plantLocation": { "x": 0, "y": 0 }, "plantSite": "", "defuseRoundTime": 0, "defusePlayerLocations": null,
+      "defuseLocation": { "x": 0, "y": 0 }, "roundResultCode": "Elimination",
+      "playerStats": [
+        { "puuid": "pA", "score": 200,
+          "kills": [ { "timeSinceGameStartMillis": 10000, "timeSinceRoundStartMillis": 10000, "killer": "pA", "victim": "pC",
+            "victimLocation": { "x": 1000, "y": 2000 }, "assistants": ["pB"],
+            "playerLocations": [ { "puuid": "pA", "viewRadians": 1.5, "location": { "x": 900, "y": 1500 } } ],
+            "finishingDamage": { "damageType": "Weapon", "damageItem": "weapon-classic", "isSecondaryFireMode": false } } ],
+          "damage": [ { "receiver": "pC", "damage": 150, "legshots": 0, "bodyshots": 2, "headshots": 1 } ],
+          "economy": { "loadoutValue": 800, "weapon": "weapon-classic", "armor": "", "remaining": 0, "spent": 800 },
+          "ability": { "grenadeEffects": null, "ability1Effects": null, "ability2Effects": null, "ultimateEffects": null } },
+        { "puuid": "pB", "score": 260,
+          "kills": [ { "timeSinceGameStartMillis": 14000, "timeSinceRoundStartMillis": 14000, "killer": "pB", "victim": "pD",
+            "victimLocation": { "x": -500, "y": 300 }, "assistants": [],
+            "playerLocations": [ { "puuid": "pB", "viewRadians": 0.2, "location": { "x": -800, "y": 100 } } ],
+            "finishingDamage": { "damageType": "Weapon", "damageItem": "weapon-classic", "isSecondaryFireMode": false } } ],
+          "damage": [ { "receiver": "pD", "damage": 140, "legshots": 1, "bodyshots": 1, "headshots": 1 } ],
+          "economy": { "loadoutValue": 800, "weapon": "weapon-classic", "armor": "", "remaining": 0, "spent": 800 },
+          "ability": null },
+        { "puuid": "pC", "score": 30, "kills": [],
+          "damage": [ { "receiver": "pA", "damage": 30, "legshots": 1, "bodyshots": 0, "headshots": 0 } ],
+          "economy": { "loadoutValue": 800, "weapon": "weapon-classic", "armor": "", "remaining": 0, "spent": 800 },
+          "ability": null },
+        { "puuid": "pD", "score": 150,
+          "kills": [ { "timeSinceGameStartMillis": 12000, "timeSinceRoundStartMillis": 12000, "killer": "pD", "victim": "pA",
+            "victimLocation": { "x": 950, "y": 1550 }, "assistants": [],
+            "playerLocations": [ { "puuid": "pD", "viewRadians": 3.1, "location": { "x": 1200, "y": 2100 } } ],
+            "finishingDamage": { "damageType": "Weapon", "damageItem": "weapon-classic", "isSecondaryFireMode": false } } ],
+          "damage": [ { "receiver": "pA", "damage": 120, "legshots": 0, "bodyshots": 3, "headshots": 0 } ],
+          "economy": { "loadoutValue": 800, "weapon": "weapon-classic", "armor": "", "remaining": 0, "spent": 800 },
+          "ability": null }
+      ]
+    },
+    {
+      "roundNum": 1, "roundResult": "Bomb defused", "roundCeremony": "CeremonyDefault", "winningTeam": "Blue",
+      "bombPlanter": "pA", "bombDefuser": "pC", "plantRoundTime": 30000,
+      "plantPlayerLocations": [ { "puuid": "pA", "viewRadians": 0.0, "location": { "x": 3200, "y": -900 } } ],
+      "plantLocation": { "x": 3200, "y": -900 }, "plantSite": "A", "defuseRoundTime": 50000,
+      "defusePlayerLocations": [ { "puuid": "pC", "viewRadians": 0.0, "location": { "x": 3200, "y": -900 } } ],
+      "defuseLocation": { "x": 3200, "y": -900 }, "roundResultCode": "Defuse",
+      "playerStats": [
+        { "puuid": "pA", "score": 80, "kills": [],
+          "damage": [ { "receiver": "pC", "damage": 40, "legshots": 0, "bodyshots": 1, "headshots": 0 } ],
+          "economy": { "loadoutValue": 3900, "weapon": "weapon-spectre", "armor": "armor-heavy", "remaining": 300, "spent": 3600 },
+          "ability": null },
+        { "puuid": "pB", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 3900, "weapon": "weapon-spectre", "armor": "armor-heavy", "remaining": 300, "spent": 3600 },
+          "ability": null },
+        { "puuid": "pC", "score": 290,
+          "kills": [
+            { "timeSinceGameStartMillis": 140000, "timeSinceRoundStartMillis": 40000, "killer": "pC", "victim": "pA",
+              "victimLocation": { "x": 3000, "y": -1000 }, "assistants": [],
+              "playerLocations": [ { "puuid": "pC", "viewRadians": 2.0, "location": { "x": 3500, "y": -600 } } ],
+              "finishingDamage": { "damageType": "Weapon", "damageItem": "weapon-vandal", "isSecondaryFireMode": false } },
+            { "timeSinceGameStartMillis": 141000, "timeSinceRoundStartMillis": 41000, "killer": "pC", "victim": "pB",
+              "victimLocation": { "x": 3100, "y": -1200 }, "assistants": [],
+              "playerLocations": [ { "puuid": "pC", "viewRadians": 2.2, "location": { "x": 3500, "y": -600 } } ],
+              "finishingDamage": { "damageType": "Weapon", "damageItem": "weapon-vandal", "isSecondaryFireMode": false } }
+          ],
+          "damage": [
+            { "receiver": "pA", "damage": 150, "legshots": 0, "bodyshots": 2, "headshots": 1 },
+            { "receiver": "pB", "damage": 150, "legshots": 0, "bodyshots": 1, "headshots": 1 }
+          ],
+          "economy": { "loadoutValue": 4500, "weapon": "weapon-vandal", "armor": "armor-heavy", "remaining": 100, "spent": 4400 },
+          "ability": null },
+        { "puuid": "pD", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 4500, "weapon": "weapon-vandal", "armor": "armor-heavy", "remaining": 100, "spent": 4400 },
+          "ability": null }
+      ]
+    },
+    {
+      "roundNum": 2, "roundResult": "Round timer expired", "roundCeremony": "CeremonyDefault", "winningTeam": "Blue",
+      "bombPlanter": "", "plantSite": "", "roundResultCode": "",
+      "playerStats": [
+        { "puuid": "pA", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 1500, "weapon": "weapon-sheriff", "armor": "armor-light", "remaining": 1000, "spent": 1500 } },
+        { "puuid": "pB", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 1500, "weapon": "weapon-sheriff", "armor": "armor-light", "remaining": 1000, "spent": 1500 } },
+        { "puuid": "pC", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 2500, "weapon": "weapon-vandal", "armor": "", "remaining": 2000, "spent": 0 } },
+        { "puuid": "pD", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 2500, "weapon": "weapon-vandal", "armor": "", "remaining": 2000, "spent": 0 } }
+      ]
+    },
+    {
+      "roundNum": 3, "roundResult": "Eliminated", "roundCeremony": "CeremonyDefault", "winningTeam": "Red",
+      "roundResultCode": "Elimination",
+      "playerStats": [
+        { "puuid": "pA", "score": 400,
+          "kills": [
+            { "timeSinceGameStartMillis": 320000, "timeSinceRoundStartMillis": 20000, "killer": "pA", "victim": "pC",
+              "victimLocation": { "x": 500, "y": 500 }, "assistants": [],
+              "playerLocations": [ { "puuid": "pA", "viewRadians": 0.5, "location": { "x": 0, "y": 0 } } ],
+              "finishingDamage": { "damageType": "Weapon", "damageItem": "weapon-vandal", "isSecondaryFireMode": false } },
+            { "timeSinceGameStartMillis": 322000, "timeSinceRoundStartMillis": 22000, "killer": "pA", "victim": "pD",
+              "victimLocation": { "x": 700, "y": 400 }, "assistants": [],
+              "playerLocations": [ { "puuid": "pA", "viewRadians": 0.6, "location": { "x": 50, "y": 20 } } ],
+              "finishingDamage": { "damageType": "Weapon", "damageItem": "weapon-vandal", "isSecondaryFireMode": false } }
+          ],
+          "damage": [
+            { "receiver": "pC", "damage": 150, "legshots": 0, "bodyshots": 1, "headshots": 1 },
+            { "receiver": "pD", "damage": 150, "legshots": 0, "bodyshots": 0, "headshots": 2 }
+          ],
+          "economy": { "loadoutValue": 4200, "weapon": "weapon-vandal", "armor": "armor-heavy", "remaining": 0, "spent": 4200 } },
+        { "puuid": "pB", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 4200, "weapon": "weapon-vandal", "armor": "armor-heavy", "remaining": 0, "spent": 4200 } },
+        { "puuid": "pC", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 900, "weapon": "weapon-classic", "armor": "armor-light", "remaining": 3000, "spent": 400 } },
+        { "puuid": "pD", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 900, "weapon": "weapon-classic", "armor": "armor-light", "remaining": 3000, "spent": 400 } }
+      ]
+    },
+    {
+      "roundNum": 4, "roundResult": "Bomb detonated", "roundCeremony": "CeremonyDefault", "winningTeam": "Blue",
+      "bombPlanter": "pC", "plantRoundTime": 35000, "plantLocation": { "x": -2000, "y": 1800 }, "plantSite": "B",
+      "roundResultCode": "Detonate",
+      "playerStats": [
+        { "puuid": "pA", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 800, "weapon": "weapon-ghost", "armor": "", "remaining": 0, "spent": 500 } },
+        { "puuid": "pB", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 800, "weapon": "weapon-ghost", "armor": "", "remaining": 0, "spent": 500 } },
+        { "puuid": "pC", "score": 60, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 800, "weapon": "weapon-ghost", "armor": "", "remaining": 0, "spent": 500 } },
+        { "puuid": "pD", "score": 0, "kills": [], "damage": [],
+          "economy": { "loadoutValue": 800, "weapon": "weapon-ghost", "armor": "", "remaining": 0, "spent": 500 } }
+      ]
+    }
+  ]
+}

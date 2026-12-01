@@ -1,0 +1,38 @@
+[package]
+name = "postplant"
+version = "0.1.0"
+edition = "2024"
+description = "PostPlant: match statistics for VALORANT from Riot's match-details JSON: scoreboard, rounds, economy, clutches and kill positions"
+license = "Apache-2.0"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.145"
+thiserror = "2.0.21"
+ureq = { version = "3", optional = true }
+
+[features]
+default = ["riot-api"]
+# postplant::api: fetch matches from Riot's official API with an API key.
+# Turn it off (default-features = false) to only analyze saved files.
+riot-api = ["dep:ureq"]
+
+# Guides to the API: see examples/README.md.
+[[example]]
+name = "quick_start"
+
+[[example]]
+name = "rounds"
+
+[[example]]
+name = "kills_csv"
+
+[[example]]
+name = "scouting"
+
+[[example]]
+name = "download"
+required-features = ["riot-api"]

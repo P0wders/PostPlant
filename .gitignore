@@ -1,0 +1,14 @@
+# Build output
+/target
+
+# Real match files: other players' data, keep them out of the repository
+/matches
+
+# Editors
+.vscode/
+.idea/
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store
