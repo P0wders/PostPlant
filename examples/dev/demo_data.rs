@@ -1,12 +1,16 @@
-//! Writes the sample data behind the website's demo (p0wders.github.io/demo).
+//! Writes the sample data behind the website's demo (the site's `demo/` folder).
 //!
-//!     cargo run --example demo_data -- ../P0wders.github.io/demo/data.json [matches-folder]
+//!     cargo run --example demo_data -- ../P0wders.github.io/demo/data.js [matches-folder]
 //!
 //! Plays out made-up 5v5 matches round by round (duels, trades, plants,
 //! defuses, economy, overtime) with made-up players, writes each as a
 //! VAL-MATCH-V1 match-details document (optionally into `matches-folder`),
 //! then runs PostPlant on them and exports what the demo shows. No real
 //! player or match is involved; the output is the same for every run.
+//!
+//! The data is written as a script (`window.POSTPLANT_DEMO = {...};`) so the
+//! demo's page can load it with a `<script>` tag and work when opened straight
+//! from disk, with no server. An output path ending in `.json` gets plain JSON.
 
 use postplant::{Match, MatchStats, scouting};
 use serde_json::{Value, json};
@@ -600,7 +604,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let out = args
         .next()
-        .expect("usage: demo_data <output.json> [matches-folder]");
+        .expect("usage: demo_data <output.js> [matches-folder]");
     let matches_dir = args.next();
 
     let mut rng = Rng(0x005E_ED0F_D370_u64);
@@ -649,6 +653,14 @@ fn main() {
         "matches": stats,
         "profile": profile,
     });
-    std::fs::write(&out, serde_json::to_string(&data).unwrap()).unwrap();
+    let json = serde_json::to_string(&data).unwrap();
+    let text = if out.ends_with(".json") {
+        json
+    } else {
+        format!(
+            "// Sample data for the PostPlant demo, written by PostPlant's demo_data tool.\nwindow.POSTPLANT_DEMO = {json};\n"
+        )
+    };
+    std::fs::write(&out, text).unwrap();
     eprintln!("wrote {out}");
 }
